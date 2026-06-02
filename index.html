@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Baskı Hizmeti – İleri 3D</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1a1a1a;background:#fff}
+  .i3d-wrap{max-width:960px;margin:0 auto;padding:2rem 1rem}
+  .i3d-nav{display:flex;border-bottom:1px solid #e5e5e5;margin-bottom:1.5rem}
+  .i3d-tab{padding:10px 20px;font-size:14px;cursor:pointer;color:#666;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .2s}
+  .i3d-tab:hover{color:#111}
+  .i3d-tab.active{color:#E05A00;border-bottom-color:#E05A00;font-weight:600}
+  .i3d-badge{background:#e53e3e;color:#fff;font-size:10px;font-weight:600;border-radius:20px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+  .i3d-panel{display:none}.i3d-panel.active{display:block}
+
+  /* Upload */
+  .i3d-dropzone{border:2px dashed #ccc;border-radius:12px;padding:2.5rem 2rem;text-align:center;cursor:pointer;transition:all .2s;background:#fafafa}
+  .i3d-dropzone:hover,.i3d-dropzone.dragging{border-color:#E05A00;background:#fff5f0}
+  .i3d-dropzone svg{width:48px;height:48px;stroke:#999;display:block;margin:0 auto 12px}
+  .i3d-dropzone h3{font-size:16px;font-weight:600;margin-bottom:6px}
+  .i3d-dropzone p{font-size:13px;color:#888}
+  .i3d-upload-label{display:inline-block;margin-top:14px;padding:9px 22px;border:1px solid #ccc;border-radius:8px;font-size:13px;cursor:pointer;background:#fff;transition:all .2s}
+  .i3d-upload-label:hover{background:#f5f5f5}
+
+  /* Layout */
+  .i3d-main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:1rem}
+  @media(max-width:640px){.i3d-main{grid-template-columns:1fr}}
+
+  /* Preview */
+  .i3d-preview{border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;background:#f8f8f8;position:relative}
+  #i3d-canvas-wrap{width:100%;height:300px;position:relative}
+  #i3d-canvas{width:100%;height:100%;display:block}
+  .i3d-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:11px;color:#666;background:rgba(255,255,255,0.9);border:1px solid #e5e5e5;padding:4px 12px;border-radius:20px;white-space:nowrap;transition:opacity 1s}
+  .i3d-preview-ctrls{position:absolute;bottom:10px;right:10px;display:flex;gap:6px}
+  .i3d-pctrl{width:32px;height:32px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;transition:all .2s}
+  .i3d-pctrl:hover{background:#f5f5f5}
+  .i3d-pctrl.active{color:#E05A00;border-color:#E05A00}
+  .i3d-modelbar{padding:10px 14px;border-top:1px solid #e5e5e5;display:flex;gap:16px;background:#fff}
+  .i3d-minfo{font-size:12px;color:#888}.i3d-minfo b{color:#111;font-weight:600}
+
+  /* Config */
+  .i3d-config{display:flex;flex-direction:column;gap:14px}
+  .i3d-stitle{font-size:11px;font-weight:700;color:#999;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+  .i3d-qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .i3d-qcard{padding:10px 8px;border:1px solid #e5e5e5;border-radius:8px;cursor:pointer;transition:all .2s;text-align:center}
+  .i3d-qcard:hover{border-color:#ccc}
+  .i3d-qcard.selected{border:2px solid #E05A00;background:#fff5f0}
+  .i3d-qcard .ql{font-size:12px;font-weight:600}.i3d-qcard.selected .ql{color:#E05A00}
+  .i3d-qcard .qs{font-size:10px;color:#999;margin-top:2px}
+  .i3d-fields2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .i3d-field{display:flex;flex-direction:column;gap:5px}
+  .i3d-field label{font-size:12px;color:#666;font-weight:600}
+  .i3d-field select,.i3d-field input[type=number]{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:8px;font-size:13px;background:#fff;color:#111;outline:none}
+  .i3d-field select:focus,.i3d-field input:focus{border-color:#E05A00}
+  .i3d-colors{display:flex;gap:7px;flex-wrap:wrap}
+  .i3d-col{width:24px;height:24px;border-radius:50%;cursor:pointer;transition:all .2s;outline:2px solid transparent;outline-offset:3px}
+  .i3d-col.selected{outline-color:#E05A00}
+
+  /* Estimate */
+  .i3d-est{border:1px solid #e5e5e5;border-radius:10px;padding:14px;background:#fafafa}
+  .i3d-erow{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:#777}
+  .i3d-erow span:last-child{color:#111;font-weight:500}
+  .i3d-erow.total{border-top:1px solid #e5e5e5;margin-top:8px;padding-top:10px;font-size:15px;font-weight:700;color:#111}
+  .i3d-erow.total span:last-child{color:#E05A00}
+  .i3d-notice{font-size:11px;color:#aaa;margin-top:8px}
+
+  /* Buttons */
+  .i3d-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+  .i3d-btn-p{padding:10px 22px;background:#E05A00;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+  .i3d-btn-p:hover{background:#c44d00}
+  .i3d-btn-s{padding:10px 16px;background:#fff;color:#333;border:1px solid #ddd;border-radius:8px;font-size:13px;cursor:pointer;transition:all .2s}
+  .i3d-btn-s:hover{background:#f5f5f5}
+
+  /* Cart */
+  .i3d-empty{text-align:center;padding:3rem;color:#999}
+  .i3d-empty svg{width:48px;height:48px;stroke:#ccc;display:block;margin:0 auto 12px}
+  .i3d-item{display:flex;gap:12px;padding:12px;border:1px solid #e5e5e5;border-radius:10px;margin-bottom:8px;background:#fff}
+  .i3d-thumb{width:54px;height:54px;border-radius:10px;background:#f5f5f5;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .i3d-thumb svg{width:28px;height:28px}
+  .i3d-cinfo{flex:1;min-width:0}
+  .i3d-cinfo b{font-size:13px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .i3d-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+  .i3d-tag{font-size:11px;padding:2px 8px;border-radius:20px;background:#f0f0f0;color:#666;border:1px solid #e5e5e5}
+  .i3d-cprice{font-size:15px;font-weight:700;align-self:center;flex-shrink:0;color:#E05A00}
+  .i3d-cdel{background:none;border:none;cursor:pointer;color:#ccc;font-size:18px;align-self:flex-start;padding:2px;transition:color .2s}
+  .i3d-cdel:hover{color:#e53e3e}
+  .i3d-cfooter{display:flex;justify-content:space-between;align-items:center;padding:14px 0 0;border-top:1px solid #e5e5e5;margin-top:6px}
+
+  /* Warn badge */
+  .i3d-warn{display:inline-block;font-size:11px;background:#fffbeb;color:#92400e;padding:3px 10px;border-radius:20px;border:1px solid #fde68a;margin-bottom:8px}
+</style>
+
+<!-- WIDGET CONTAINER — bu div'i sayfanıza yerleştirin -->
+<div class="i3d-wrap">
+  <div class="i3d-nav">
+    <button class="i3d-tab active" onclick="i3dTab('upload')">
+      <svg style="display:inline;width:14px;height:14px;vertical-align:-2px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Model Yükle
+    </button>
+    <button class="i3d-tab" onclick="i3dTab('cart')" id="i3d-cart-tab">
+      <svg style="display:inline;width:14px;height:14px;vertical-align:-2px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      Sepetim <span class="i3d-badge" id="i3d-badge" style="display:none">0</span>
+    </button>
+  </div>
+
+  <!-- UPLOAD PANEL -->
+  <div class="i3d-panel active" id="i3d-panel-upload">
+    <div id="i3d-dropzone-wrap">
+      <div class="i3d-dropzone" id="i3d-dropzone"
+        ondragover="i3dDragOver(event)" ondragleave="i3dDragLeave(event)" ondrop="i3dDrop(event)"
+        onclick="document.getElementById('i3d-file').click()">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+        </svg>
+        <h3>3D Modelinizi Yükleyin</h3>
+        <p>STL, OBJ, 3MF, STEP formatları desteklenir · Maks. 100 MB</p>
+        <span class="i3d-upload-label">Dosya Seç</span>
+        <input type="file" id="i3d-file" accept=".stl,.obj,.3mf,.step,.stp" style="display:none" onchange="i3dHandleFile(event)" onclick="event.stopPropagation()">
+      </div>
+    </div>
+
+    <div id="i3d-work" style="display:none">
+      <div class="i3d-main">
+        <!-- 3D Preview -->
+        <div class="i3d-preview">
+          <div id="i3d-canvas-wrap">
+            <canvas id="i3d-canvas"></canvas>
+            <div class="i3d-hint" id="i3d-hint">Sürükle · Zum · Döndür</div>
+            <div class="i3d-preview-ctrls">
+              <button class="i3d-pctrl" onclick="i3dResetCam()" title="Sıfırla">⌂</button>
+              <button class="i3d-pctrl" onclick="i3dWire()" id="i3d-wire-btn" title="Tel kafes">⊞</button>
+            </div>
+          </div>
+          <div class="i3d-modelbar">
+            <div class="i3d-minfo">Dosya: <b id="i3d-mi-name">—</b></div>
+            <div class="i3d-minfo">Boyut: <b id="i3d-mi-size">—</b></div>
+            <div class="i3d-minfo">Format: <b id="i3d-mi-fmt">—</b></div>
+          </div>
+        </div>
+
+        <!-- Config -->
+        <div class="i3d-config">
+          <div>
+            <div class="i3d-stitle">Baskı Kalitesi</div>
+            <div class="i3d-qgrid">
+              <div class="i3d-qcard" onclick="i3dSetQ(this,0.8,'Taslak')">
+                <div class="ql">Taslak</div><div class="qs">0.3mm · ×0.8</div>
+              </div>
+              <div class="i3d-qcard selected" onclick="i3dSetQ(this,1,'Standart')">
+                <div class="ql">Standart</div><div class="qs">0.2mm · ×1.0</div>
+              </div>
+              <div class="i3d-qcard" onclick="i3dSetQ(this,1.5,'İnce')">
+                <div class="ql">İnce</div><div class="qs">0.1mm · ×1.5</div>
+              </div>
+            </div>
+          </div>
+          <div class="i3d-fields2">
+            <div class="i3d-field"><label>Malzeme</label>
+              <select id="i3d-mat" onchange="i3dRecalc()">
+                <option value="1">PLA — Standart</option>
+                <option value="1.3">PETG — Dayanıklı</option>
+                <option value="1.8">ABS — Isıya dayanıklı</option>
+                <option value="2.2">TPU — Esnek</option>
+                <option value="3">Reçine — Ultra detay</option>
+              </select>
+            </div>
+            <div class="i3d-field"><label>Doluluk</label>
+              <select id="i3d-inf" onchange="i3dRecalc()">
+                <option value="0.7">%15 — Hafif</option>
+                <option value="1" selected>%30 — Standart</option>
+                <option value="1.3">%50 — Sağlam</option>
+                <option value="1.6">%80 — Tam dolu</option>
+              </select>
+            </div>
+            <div class="i3d-field"><label>Adet</label>
+              <input type="number" id="i3d-qty" value="1" min="1" max="999" onchange="i3dRecalc()">
+            </div>
+            <div class="i3d-field"><label>Kaplama</label>
+              <select id="i3d-fin" onchange="i3dRecalc()">
+                <option value="0">Yok</option>
+                <option value="80">Mat boyama +80₺</option>
+                <option value="120">Parlak +120₺</option>
+                <option value="200">Metalik +200₺</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="i3d-stitle">Renk</div>
+            <div class="i3d-colors" id="i3d-colors"></div>
+          </div>
+          <div class="i3d-est">
+            <div class="i3d-erow"><span>Malzeme maliyeti</span><span id="i3d-e-mat">—</span></div>
+            <div class="i3d-erow"><span>Tahmini baskı süresi</span><span id="i3d-e-time">—</span></div>
+            <div class="i3d-erow"><span>Kaplama</span><span id="i3d-e-fin">—</span></div>
+            <div class="i3d-erow"><span>Adet</span><span id="i3d-e-qty">1</span></div>
+            <div class="i3d-erow total"><span>Toplam tahmini fiyat</span><span id="i3d-e-total">—</span></div>
+            <div class="i3d-notice">⚠ Bu fiyat tahminidir; model analizi sonrası kesinleşir.</div>
+          </div>
+          <div class="i3d-actions">
+            <button class="i3d-btn-s" onclick="i3dReset()">← Yeni Model</button>
+            <button class="i3d-btn-p" onclick="i3dAddCart()">🛒 Sepete Ekle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART PANEL -->
+  <div class="i3d-panel" id="i3d-panel-cart">
+    <div id="i3d-empty" class="i3d-empty">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+      </svg>
+      <p style="font-weight:600">Sepetiniz boş</p>
+      <p style="font-size:13px;margin-top:4px">Model yükleyip fiyat alın, ardından buraya ekleyin.</p>
+    </div>
+    <div id="i3d-items"></div>
+    <div id="i3d-cfooter" style="display:none">
+      <div class="i3d-cfooter">
+        <span style="font-size:16px;font-weight:700">Toplam</span>
+        <span style="font-size:16px;font-weight:700;color:#E05A00" id="i3d-total">0 ₺</span>
+      </div>
+      <div class="i3d-actions" style="margin-top:12px">
+        <button class="i3d-btn-s" onclick="i3dTab('upload')">+ Ürün Ekle</button>
+        <button class="i3d-btn-p" onclick="i3dCheckout()">Sipariş Ver →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Three.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  const COLS=[
+    {n:'Gri',h:'#888780'},{n:'Beyaz',h:'#F0EFE8'},{n:'Siyah',h:'#2C2C2A'},
+    {n:'Kırmızı',h:'#D85A30'},{n:'Turuncu',h:'#E05A00'},{n:'Mavi',h:'#185FA5'},
+    {n:'Yeşil',h:'#3B6D11'},{n:'Sarı',h:'#EF9F27'},{n:'Mor',h:'#534AB7'}
+  ];
+  let st={file:null,qMult:1,qLabel:'Standart',color:COLS[0],cart:[]};
+  let renderer,scene,camera,mesh,animId,drag=false,pm={x:0,y:0},wire=false,rotX=0.3,rotY=0.5,dist=2.5;
+
+  // Build colors
+  const cr=document.getElementById('i3d-colors');
+  COLS.forEach((c,i)=>{
+    const d=document.createElement('div');
+    d.className='i3d-col'+(i===0?' selected':'');
+    d.style.background=c.h;
+    if(i===0)d.style.outlineColor='#E05A00';
+    d.title=c.n;
+    d.onclick=()=>{
+      document.querySelectorAll('.i3d-col').forEach(x=>x.style.outlineColor='transparent');
+      d.style.outlineColor='#E05A00';
+      st.color=c;
+      if(mesh)mesh.material.color.set(c.h);
+    };
+    cr.appendChild(d);
+  });
+
+  window.i3dTab=function(t){
+    document.querySelectorAll('.i3d-tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.i3d-panel').forEach(x=>x.classList.remove('active'));
+    if(t==='upload'){
+      document.querySelector('.i3d-tab:first-child').classList.add('active');
+      document.getElementById('i3d-panel-upload').classList.add('active');
+    } else {
+      document.querySelector('#i3d-cart-tab').classList.add('active');
+      document.getElementById('i3d-panel-cart').classList.add('active');
+      i3dRenderCart();
+    }
+  };
+
+  window.i3dDragOver=function(e){e.preventDefault();document.getElementById('i3d-dropzone').classList.add('dragging');};
+  window.i3dDragLeave=function(){document.getElementById('i3d-dropzone').classList.remove('dragging');};
+  window.i3dDrop=function(e){e.preventDefault();i3dDragLeave();const f=e.dataTransfer.files[0];if(f)i3dLoad(f);};
+  window.i3dHandleFile=function(e){if(e.target.files[0])i3dLoad(e.target.files[0]);};
+
+  function i3dLoad(f){
+    const ext=f.name.split('.').pop().toLowerCase();
+    if(!['stl','obj','3mf','step','stp'].includes(ext)){alert('Desteklenmeyen format. STL, OBJ, 3MF veya STEP yükleyin.');return;}
+    st.file=f;
+    document.getElementById('i3d-dropzone-wrap').style.display='none';
+    document.getElementById('i3d-work').style.display='block';
+    const nm=f.name;
+    document.getElementById('i3d-mi-name').textContent=nm.length>22?nm.substring(0,20)+'…':nm;
+    document.getElementById('i3d-mi-size').textContent=(f.size/1048576).toFixed(1)+' MB';
+    document.getElementById('i3d-mi-fmt').textContent=ext.toUpperCase();
+    i3dInitThree(f,ext);
+    i3dRecalc();
+    setTimeout(()=>{const h=document.getElementById('i3d-hint');if(h)h.style.opacity='0';},3000);
+  }
+
+  function i3dInitThree(file,ext){
+    const wrap=document.getElementById('i3d-canvas-wrap');
+    const canvas=document.getElementById('i3d-canvas');
+    const W=wrap.clientWidth,H=300;
+    renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+    renderer.setSize(W,H);renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    renderer.setClearColor(0x000000,0);
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(45,W/H,0.01,1000);
+    scene.add(new THREE.AmbientLight(0xffffff,0.55));
+    const dl=new THREE.DirectionalLight(0xffffff,0.9);dl.position.set(2,3,2);scene.add(dl);
+    const dl2=new THREE.DirectionalLight(0xffffff,0.3);dl2.position.set(-2,-1,-2);scene.add(dl2);
+
+    if(ext==='stl'){
+      const r=new FileReader();r.onload=e=>i3dBuildSTL(e.target.result);r.readAsArrayBuffer(file);
+    } else {
+      i3dPlaceholder(ext);
+    }
+
+    canvas.addEventListener('mousedown',e=>{drag=true;pm={x:e.clientX,y:e.clientY};});
+    canvas.addEventListener('mousemove',e=>{
+      if(!drag)return;
+      rotY+=(e.clientX-pm.x)*0.008;rotX+=(e.clientY-pm.y)*0.008;
+      rotX=Math.max(-Math.PI/2,Math.min(Math.PI/2,rotX));pm={x:e.clientX,y:e.clientY};i3dUpdateCam();
+    });
+    canvas.addEventListener('mouseup',()=>drag=false);
+    canvas.addEventListener('mouseleave',()=>drag=false);
+    canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(0.5,Math.min(20,dist+e.deltaY*0.005));i3dUpdateCam();},{passive:false});
+    let t0={x:0,y:0};
+    canvas.addEventListener('touchstart',e=>{t0={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+    canvas.addEventListener('touchmove',e=>{
+      rotY+=(e.touches[0].clientX-t0.x)*0.008;rotX+=(e.touches[0].clientY-t0.y)*0.008;
+      rotX=Math.max(-Math.PI/2,Math.min(Math.PI/2,rotX));t0={x:e.touches[0].clientX,y:e.touches[0].clientY};i3dUpdateCam();
+    },{passive:true});
+
+    i3dUpdateCam();i3dAnimate();
+  }
+
+  function i3dBuildSTL(buf){
+    const geo=i3dParseSTL(buf);
+    geo.computeVertexNormals();geo.center();geo.computeBoundingBox();
+    const bb=geo.boundingBox,mx=Math.max(bb.max.x-bb.min.x,bb.max.y-bb.min.y,bb.max.z-bb.min.z);
+    geo.scale(2/mx,2/mx,2/mx);geo.center();
+    const mat=new THREE.MeshPhongMaterial({color:new THREE.Color(st.color.h),specular:0x444444,shininess:40,side:THREE.DoubleSide});
+    mesh=new THREE.Mesh(geo,mat);scene.add(mesh);dist=2.5;i3dUpdateCam();
+  }
+
+  function i3dParseSTL(buf){
+    const geo=new THREE.BufferGeometry();
+    const view=new DataView(buf);
+    const numTri=view.getUint32(80,true);
+    const isBin=buf.byteLength===84+numTri*50;
+    const v=[];
+    if(isBin){
+      for(let i=0;i<numTri;i++){const o=84+i*50;for(let j=0;j<3;j++)v.push(view.getFloat32(o+12+j*12,true),view.getFloat32(o+16+j*12,true),view.getFloat32(o+20+j*12,true));}
+    } else {
+      const t=new TextDecoder().decode(buf),re=/vertex\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)\s+([\d.eE+\-]+)/g;let m;
+      while((m=re.exec(t))!==null)v.push(+m[1],+m[2],+m[3]);
+    }
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));return geo;
+  }
+
+  function i3dPlaceholder(ext){
+    const shapes={obj:new THREE.TorusKnotGeometry(0.6,0.2,80,12),
+      '3mf':new THREE.IcosahedronGeometry(0.8,1),
+      step:new THREE.CylinderGeometry(0.5,0.7,1.4,32),
+      stp:new THREE.CylinderGeometry(0.5,0.7,1.4,32)};
+    const geo=shapes[ext]||new THREE.BoxGeometry(1,1,1);
+    const mat=new THREE.MeshPhongMaterial({color:new THREE.Color(st.color.h),specular:0x444444,shininess:40});
+    mesh=new THREE.Mesh(geo,mat);scene.add(mesh);
+    const warn=document.createElement('div');
+    warn.style.cssText='position:absolute;top:10px;left:10px';
+    warn.innerHTML='<span class="i3d-warn">⚠ '+ext.toUpperCase()+' — temsili önizleme</span>';
+    document.getElementById('i3d-canvas-wrap').appendChild(warn);
+  }
+
+  window.i3dUpdateCam=function(){
+    if(!camera)return;
+    camera.position.x=dist*Math.sin(rotY)*Math.cos(rotX);
+    camera.position.y=dist*Math.sin(rotX);
+    camera.position.z=dist*Math.cos(rotY)*Math.cos(rotX);
+    camera.lookAt(0,0,0);
+  };
+
+  function i3dAnimate(){
+    animId=requestAnimationFrame(i3dAnimate);
+    if(mesh&&!drag){rotY+=0.004;i3dUpdateCam();}
+    renderer.render(scene,camera);
+  }
+
+  window.i3dResetCam=function(){rotX=0.3;rotY=0.5;dist=2.5;i3dUpdateCam();};
+  window.i3dWire=function(){
+    wire=!wire;if(mesh)mesh.material.wireframe=wire;
+    document.getElementById('i3d-wire-btn').classList.toggle('active',wire);
+  };
+
+  window.i3dSetQ=function(el,mult,label){
+    document.querySelectorAll('.i3d-qcard').forEach(x=>x.classList.remove('selected'));
+    el.classList.add('selected');st.qMult=mult;st.qLabel=label;i3dRecalc();
+  };
+
+  window.i3dRecalc=function(){
+    if(!st.file)return;
+    const sz=st.file.size/1048576;
+    const base=Math.max(sz*18,35);
+    const mat=parseFloat(document.getElementById('i3d-mat').value)||1;
+    const inf=parseFloat(document.getElementById('i3d-inf').value)||1;
+    const qty=Math.max(1,parseInt(document.getElementById('i3d-qty').value)||1);
+    const fin=parseInt(document.getElementById('i3d-fin').value)||0;
+    const mc=Math.round(base*mat*st.qMult*inf);
+    const mins=Math.round(sz*12*st.qMult*inf*mat);
+    const h=Math.floor(mins/60),m=mins%60;
+    const ts=h>0?h+'s '+m+'dk':m+' dk';
+    const total=(mc+fin)*qty;
+    document.getElementById('i3d-e-mat').textContent=mc+' ₺';
+    document.getElementById('i3d-e-time').textContent=ts;
+    document.getElementById('i3d-e-fin').textContent=fin?fin+' ₺':'Yok';
+    document.getElementById('i3d-e-qty').textContent=qty;
+    document.getElementById('i3d-e-total').textContent=total.toLocaleString('tr-TR')+' ₺';
+    st._p=total;st._mc=mc;st._fin=fin;st._qty=qty;st._ts=ts;
+  };
+
+  window.i3dAddCart=function(){
+    if(!st.file)return;
+    const qty=Math.max(1,parseInt(document.getElementById('i3d-qty').value)||1);
+    const ms=document.getElementById('i3d-mat');
+    const is=document.getElementById('i3d-inf');
+    st.cart.push({
+      id:Date.now(),name:st.file.name,
+      mat:ms.options[ms.selectedIndex].text.split(' — ')[0],
+      infill:is.options[is.selectedIndex].text,
+      quality:st.qLabel,color:st.color.n,colorH:st.color.h,
+      qty,price:st._p,time:st._ts
+    });
+    i3dUpdateBadge();i3dReset();i3dTab('cart');
+  };
+
+  window.i3dReset=function(){
+    if(animId)cancelAnimationFrame(animId);
+    if(renderer)renderer.dispose();
+    if(scene&&mesh)scene.remove(mesh);
+    mesh=null;renderer=null;scene=null;st.file=null;wire=false;rotX=0.3;rotY=0.5;dist=2.5;
+    document.getElementById('i3d-dropzone-wrap').style.display='block';
+    document.getElementById('i3d-work').style.display='none';
+    document.getElementById('i3d-file').value='';
+    const h=document.getElementById('i3d-hint');if(h)h.style.opacity='1';
+  };
+
+  function i3dUpdateBadge(){
+    const n=st.cart.length,b=document.getElementById('i3d-badge');
+    b.textContent=n;b.style.display=n?'inline':'none';
+  }
+
+  window.i3dRenderCart=function(){
+    const ci=document.getElementById('i3d-items');
+    const cf=document.getElementById('i3d-cfooter');
+    const ce=document.getElementById('i3d-empty');
+    if(!st.cart.length){ce.style.display='block';ci.innerHTML='';cf.style.display='none';return;}
+    ce.style.display='none';cf.style.display='block';
+    ci.innerHTML=st.cart.map(it=>`
+      <div class="i3d-item">
+        <div class="i3d-thumb" style="background:${it.colorH}22">
+          <svg viewBox="0 0 24 24" fill="none" stroke="${it.colorH}" stroke-width="1.5" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="i3d-cinfo">
+          <b title="${it.name}">${it.name.length>28?it.name.substring(0,26)+'…':it.name}</b>
+          <div class="i3d-tags">
+            <span class="i3d-tag">${it.mat}</span>
+            <span class="i3d-tag">${it.quality}</span>
+            <span class="i3d-tag">${it.infill}</span>
+            <span class="i3d-tag"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${it.colorH};vertical-align:middle;margin-right:3px"></span>${it.color}</span>
+            <span class="i3d-tag">⏱ ${it.time}</span>
+            <span class="i3d-tag">×${it.qty}</span>
+          </div>
+        </div>
+        <div class="i3d-cprice">${it.price.toLocaleString('tr-TR')} ₺</div>
+        <button class="i3d-cdel" onclick="i3dDelItem(${it.id})" title="Kaldır">✕</button>
+      </div>`).join('');
+    const total=st.cart.reduce((s,i)=>s+i.price,0);
+    document.getElementById('i3d-total').textContent=total.toLocaleString('tr-TR')+' ₺';
+  };
+
+  window.i3dDelItem=function(id){st.cart=st.cart.filter(i=>i.id!==id);i3dUpdateBadge();i3dRenderCart();};
+
+  window.i3dCheckout=function(){
+    // Buraya kendi sipariş/ödeme sisteminizle entegrasyon ekleyin
+    alert('Sipariş tamamlama — kendi ödeme sisteminizle entegre edin.');
+  };
+})();
+</script>
